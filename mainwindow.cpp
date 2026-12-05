@@ -210,7 +210,7 @@ QString MainWindow::dirPath(const QString &path)
 
 QString MainWindow::suggestProjectBasename() {
     QString box = ui->tabWidget->currentWidget()->objectName().replace("Tab", "Box");
-    QString title = QString("QSpeakers %1 %2 %3").arg(currentSpeaker.getVendor()).arg(currentSpeaker.getModel()).arg(box);
+    QString title = QString("QSpeakers %1 %2 %3").arg(currentSpeaker.getVendor(), currentSpeaker.getModel(), box);
     title.replace(' ', '_');
     return title;
 }
@@ -1130,7 +1130,7 @@ void MainWindow::onSpeakerRemove()
     QMessageBox::StandardButton pressed =
             QMessageBox::question(this,
                                   tr("Removal confirmation"),
-                                  tr("Do you really want to remove loudspeaker %1 %2 from the database?").arg(vendor).arg(model),
+                                  tr("Do you really want to remove loudspeaker %1 %2 from the database?").arg(vendor, model),
                                   QMessageBox::Yes|QMessageBox::No);
 
     if (pressed == QMessageBox::No)
