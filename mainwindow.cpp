@@ -29,8 +29,8 @@
 
 MainWindow::MainWindow(QWidget *parent) :
     QMainWindow(parent),
-    ui(new Ui::MainWindow),
     projectSaved(true),
+    ui(new Ui::MainWindow),
     isModifying(false),
     spkDialog(nullptr),
     fileDialog(nullptr),
@@ -150,10 +150,14 @@ MainWindow::MainWindow(QWidget *parent) :
         ui->actionBandpass_alignment->setEnabled(false);
     }
 
-    syncUiFromCurrentSpeaker(currentSpeaker);
-    syncUiFromCurrentSealedBox(currentSealedBox);
-    syncUiFromCurrentPortedBox(currentPortedBox);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+    plotTimer.setSingleShot(true);
+    plotTimer.setInterval(100);
+    connect(&plotTimer, &QTimer::timeout, this, &MainWindow::syncPlot);
+
+    syncUiFromCurrentSpeaker();
+    syncUiFromCurrentSealedBox();
+    syncUiFromCurrentPortedBox();
+    syncUiFromCurrentBandPassBox();
 
     projectSaved = true;
 
@@ -362,15 +366,9 @@ bool MainWindow::loadFile(const QString& fileName)
     /* clear undo history */
     this->commandStack->clear();
 
-    unlinkInternals();
-    unlinkTabs();
-
     QFile file(fileName);
     if (!ImportExport::importProject(projectProperties, currentSpeaker, currentSealedBox, currentPortedBox, currentBandPassBox, &currentSpeakerNumber, &currentTabIndex, file)) {
         setRecentFile(fileName, false);
-
-        linkInternals();
-        linkTabs();
 
         return false;
     }
@@ -390,13 +388,11 @@ bool MainWindow::loadFile(const QString& fileName)
         setWindowFilePath(ImportExport::getSavePath());
     }
 
-    syncUiFromCurrentSpeaker(currentSpeaker);
-    syncUiFromCurrentSealedBox(currentSealedBox);
-    syncUiFromCurrentPortedBox(currentPortedBox);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
-
-    linkInternals();
-    linkTabs();
+    syncUiFromCurrentSpeaker();
+    syncUiFromCurrentSealedBox();
+    syncUiFromCurrentPortedBox();
+    syncUiFromCurrentBandPassBox();
+    syncPlot();
 
     ui->tabWidget->setCurrentIndex(currentTabIndex);
 
@@ -433,44 +429,43 @@ bool MainWindow::gracefulQuit()
     return false;
 }
 
-void MainWindow::syncUiFromCurrentSpeaker(const Speaker& spk)
+void MainWindow::syncUiFromCurrentSpeaker()
 {
-    if (!spk.isValid())
+    if (!currentSpeaker.isValid())
         return;
 
     /* look if vendor is in the db */
-    QList<Speaker> speakers = SpeakerDb::getByVendor(spk.getVendor());
+    QList<Speaker> speakers = SpeakerDb::getByVendor(currentSpeaker.getVendor());
 
-    unlinkTabs();
     if (speakers.count() == 0)  {
         /* if this is an unknown vendor, insert in combo */
-        ui->vendorComboBox->insertItem(0, spk.getVendor());
+        ui->vendorComboBox->insertItem(0, currentSpeaker.getVendor());
         ui->vendorComboBox->setCurrentIndex(0);
         ui->modelComboBox->clear();
         /* this means also a new model */
-        ui->modelComboBox->insertItem(0, spk.getModel());
+        ui->modelComboBox->insertItem(0, currentSpeaker.getModel());
         ui->modelComboBox->setCurrentIndex(0);
-        notInDbSpeaker = &spk;
+        notInDbSpeaker = &currentSpeaker;
     } else {
         /* select correct vendor */
-        ui->vendorComboBox->setCurrentIndex(ui->vendorComboBox->findText(spk.getVendor()));
+        ui->vendorComboBox->setCurrentIndex(ui->vendorComboBox->findText(currentSpeaker.getVendor()));
         /* fill speakers of this vendor */
         ui->modelComboBox->clear();
-        ui->modelComboBox->addItems(SpeakerDb::getModelsByVendor(spk.getVendor()));
+        ui->modelComboBox->addItems(SpeakerDb::getModelsByVendor(currentSpeaker.getVendor()));
 
         int i = 0;
         for (i = 0; i < speakers.count(); i++) {
             Speaker speaker = speakers[i];
-            if (speaker.getModel() == spk.getModel()) {
-                if (speaker != spk) {
+            if (speaker.getModel() == currentSpeaker.getModel()) {
+                if (speaker != currentSpeaker) {
                     /* speaker conflict, renaming */
                     currentSpeaker.setModel(speaker.getModel() + "*");
-                    ui->modelComboBox->addItem(spk.getModel());
-                    ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(spk.getModel()));
-                    notInDbSpeaker = &spk;
+                    ui->modelComboBox->addItem(currentSpeaker.getModel());
+                    ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(currentSpeaker.getModel()));
+                    notInDbSpeaker = &currentSpeaker;
                 } else {
                     /* okay, select correct combo */
-                    ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(spk.getModel()));
+                    ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(currentSpeaker.getModel()));
                     notInDbSpeaker = nullptr;
                 }
 
@@ -480,9 +475,9 @@ void MainWindow::syncUiFromCurrentSpeaker(const Speaker& spk)
 
         if (i == speakers.count()) {
             /* vendor was ok but model was not in DB */
-            ui->modelComboBox->addItem(spk.getModel());
-            ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(spk.getModel()));
-            notInDbSpeaker = &spk;
+            ui->modelComboBox->addItem(currentSpeaker.getModel());
+            ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(currentSpeaker.getModel()));
+            notInDbSpeaker = &currentSpeaker;
         }
     }
 
@@ -496,86 +491,45 @@ void MainWindow::syncUiFromCurrentSpeaker(const Speaker& spk)
     ui->diaValueLabel->setNum(currentSpeaker.getDia());
     ui->zValueLabel->setNum(currentSpeaker.getZ());
     ui->vcValueLabel->setNum(currentSpeaker.getVc());
-
-    linkTabs();
-
-    projectSaved = false;
 }
 
-void MainWindow::syncUiFromCurrentSealedBox(const SealedBox& box)
+void MainWindow::syncUiFromCurrentSealedBox()
 {
-    unlinkTabs();
-    ui->sealedVolumeDoubleSpinBox->setValue(box.getVolume());
-
-    System s(currentSpeaker, &box, currentSpeakerNumber);
-    sealedPlot->clear();
-    for (double f = sealedPlot->getXmin(); f < portedPlot->getXmax(); f *= pow(10, 1.0/100.0)) {
-        double db = s.response(f);
-        sealedPlot->appendPointF(QPointF(f, db));
-    }
-    sealedPlot->draw3dbVLine();
-    linkTabs();
-
-    projectSaved = false;
+    ui->sealedVolumeDoubleSpinBox->setValue(currentSealedBox.getVolume());
 }
 
-void MainWindow::syncUiFromCurrentPortedBox(const PortedBox& box)
+
+void MainWindow::syncUiFromCurrentPortedBox()
 {
-    unlinkTabs();
-    ui->portedVolumeDoubleSpinBox->setValue(box.getBoxVolume());
-    ui->portedResonanceDoubleSpinBox->setValue(box.getResFreq());
-    ui->portedQualityLossFactorSpinBox->setValue(box.getLossQualityFactor());
-    ui->portedPortsNumberSpinBox->setValue(box.getPortNum());
-    ui->portedPortDiameterDoubleSpinBox->setValue(box.getPortDiam());
-    bool slotPortActivated = box.getSlotPortActivated();
+    ui->portedVolumeDoubleSpinBox->setValue(currentPortedBox.getBoxVolume());
+    ui->portedResonanceDoubleSpinBox->setValue(currentPortedBox.getResFreq());
+    ui->portedQualityLossFactorSpinBox->setValue(currentPortedBox.getLossQualityFactor());
+    ui->portedPortsNumberSpinBox->setValue(currentPortedBox.getPortNum());
+    ui->portedPortDiameterDoubleSpinBox->setValue(currentPortedBox.getPortDiam());
+    bool slotPortActivated = currentPortedBox.getSlotPortActivated();
     ui->portedPortSlotWidthButton->setChecked(slotPortActivated);
-    ui->portedPortSlotWidthButton->clicked(slotPortActivated);
     ui->portedPortSlotWidthDoubleSpinBox->setEnabled(slotPortActivated);
     ui->portedPortSlotHeightLineEdit->setEnabled(slotPortActivated);
-    ui->portedPortSlotWidthDoubleSpinBox->setValue(box.getSlotWidth());
-    ui->portedPortSlotHeightLineEdit->setText(QString::number(box.getSlotHeight(), 'f', 1));
-    ui->portedPortLengthLineEdit->setText(QString::number(box.getPortLen(), 'f', 1));
-
-    System s(currentSpeaker, &box, currentSpeakerNumber);
-    portedPlot->clear();
-    for (double f = portedPlot->getXmin(); f < portedPlot->getXmax(); f *= pow(10, 1.0/100.0)) {
-        double db = s.response(f);
-        portedPlot->appendPointF(QPointF(f, db));
-    }
-    portedPlot->draw3dbVLine();
-    linkTabs();
-
-    projectSaved = false;
+    ui->portedPortSlotWidthDoubleSpinBox->setValue(currentPortedBox.getSlotWidth());
+    ui->portedPortSlotHeightLineEdit->setText(QString::number(currentPortedBox.getSlotHeight(), 'f', 1));
+    ui->portedPortLengthLineEdit->setText(QString::number(currentPortedBox.getPortLen(), 'f', 1));
 }
 
-void MainWindow::syncUiFromCurrentBandPassBox(const BandPassBox& box)
+void MainWindow::syncUiFromCurrentBandPassBox()
 {
-    unlinkTabs();
-    ui->bandPassSealedVolumeDoubleSpinBox->setValue(box.getSealedBoxVolume());
-    ui->bandPassPortedVolumeDoubleSpinBox->setValue(box.getPortedBoxVolume());
-    ui->bandPassPortedResonanceDoubleSpinBox->setValue(box.getPortedBoxResFreq());
-    ui->bandPassQualityLossFactorSpinBox->setValue(box.getLossQualityFactor());
-    ui->bandPassPortsNumberSpinBox->setValue(box.getPortedBoxPortNum());
-    ui->bandPassPortDiameterDoubleSpinBox->setValue(box.getPortedBoxPortDiam());
-    bool slotPortActivated = box.getPortedBoxSlotPortActivated();
+    ui->bandPassSealedVolumeDoubleSpinBox->setValue(currentBandPassBox.getSealedBoxVolume());
+    ui->bandPassPortedVolumeDoubleSpinBox->setValue(currentBandPassBox.getPortedBoxVolume());
+    ui->bandPassPortedResonanceDoubleSpinBox->setValue(currentBandPassBox.getPortedBoxResFreq());
+    ui->bandPassQualityLossFactorSpinBox->setValue(currentBandPassBox.getLossQualityFactor());
+    ui->bandPassPortsNumberSpinBox->setValue(currentBandPassBox.getPortedBoxPortNum());
+    ui->bandPassPortDiameterDoubleSpinBox->setValue(currentBandPassBox.getPortedBoxPortDiam());
+    bool slotPortActivated = currentBandPassBox.getPortedBoxSlotPortActivated();
     ui->bandpassPortSlotWidthButton->setChecked(slotPortActivated);
-    ui->bandpassPortSlotWidthButton->clicked(slotPortActivated);
     ui->bandpassPortSlotWidthDoubleSpinBox->setEnabled(slotPortActivated);
     ui->bandpassPortSlotHeightLineEdit->setEnabled(slotPortActivated);
-    ui->bandpassPortSlotWidthDoubleSpinBox->setValue(box.getPortedBoxSlotWidth());
-    ui->bandpassPortSlotHeightLineEdit->setText(QString::number(box.getPortedBoxSlotHeight(), 'f', 1));
-    ui->bandPassPortLengthLineEdit->setText(QString::number(box.getPortedBoxPortLen(), 'f', 1));
-
-    System s(currentSpeaker, &box, currentSpeakerNumber);
-    bandpassPlot->clear();
-    for (double f = bandpassPlot->getXmin(); f < bandpassPlot->getXmax(); f *= pow(10, 1.0/100.0)) {
-        double db = s.response(f);
-        bandpassPlot->appendPointF(QPointF(f, db));
-    }
-    bandpassPlot->draw3dbVLine();
-    linkTabs();
-
-    projectSaved = false;
+    ui->bandpassPortSlotWidthDoubleSpinBox->setValue(currentBandPassBox.getPortedBoxSlotWidth());
+    ui->bandpassPortSlotHeightLineEdit->setText(QString::number(currentBandPassBox.getPortedBoxSlotHeight(), 'f', 1));
+    ui->bandPassPortLengthLineEdit->setText(QString::number(currentBandPassBox.getPortedBoxPortLen(), 'f', 1));
 }
 
 void MainWindow::setCurrentSpeaker(const Speaker &spk)
@@ -585,7 +539,7 @@ void MainWindow::setCurrentSpeaker(const Speaker &spk)
         return;
 
     currentSpeaker = spk;
-    emit currentSpeakerChanged(spk);
+    emit currentSpeakerChanged();
 }
 
 bool MainWindow::print(QPrinter *printer)
@@ -616,19 +570,19 @@ bool MainWindow::print(QPrinter *printer)
     painter.drawText(QRectF(page.left(), page.top(), realwidth, page.height()), projectProperties.title, option);
 
     if (ui->tabWidget->currentWidget() == ui->sealedTab) {
-        System s(currentSpeaker, &currentSealedBox, currentSpeakerNumber);
+        System s(&currentSpeaker, &currentSealedBox, currentSpeakerNumber);
         y = s.render(&painter, QRectF(page.left(), page.top() + textheight, realwidth, page.height() / 4.));
         y += textheight / 2.; /* margin */
         painter.setFont(orig);
         sealedPlot->render(&painter, QRectF(page.left(), y, realwidth, page.height()));
     } else if (ui->tabWidget->currentWidget() == ui->portedTab) {
-        System s(currentSpeaker, &currentPortedBox, currentSpeakerNumber);
+        System s(&currentSpeaker, &currentPortedBox, currentSpeakerNumber);
         y = s.render(&painter, QRectF(page.left(), page.top() + textheight, realwidth, page.height() / 4.));
         y += textheight / 2.; /* margin */
         painter.setFont(orig);
         portedPlot->render(&painter, QRectF(page.left(), y, realwidth, page.height()));
     } else {
-        System s(currentSpeaker, &currentBandPassBox, currentSpeakerNumber);
+        System s(&currentSpeaker, &currentBandPassBox, currentSpeakerNumber);
         y = s.render(&painter, QRectF(page.left(), page.top() + textheight, realwidth, page.height() / 4.));
         y += textheight / 2.; /* margin */
         painter.setFont(orig);
@@ -644,6 +598,47 @@ bool MainWindow::print(QPrinter *printer)
 
     painter.end();
     return true;
+}
+
+void MainWindow::syncPlot()
+{
+    qDebug() << __func__;
+
+    if (!currentSpeaker.isValid()) {
+        sealedPlot->clear();
+        portedPlot->clear();
+        bandpassPlot->clear();
+        return;
+    }
+
+    if (ui->tabWidget->currentWidget() == ui->sealedTab) {
+        qDebug() << "sealed";
+        System s(&currentSpeaker, &currentSealedBox, currentSpeakerNumber);
+        sealedPlot->clear();
+        for (double f = sealedPlot->getXmin(); f < sealedPlot->getXmax(); f *= pow(10, 1.0/100.0)) {
+            double db = s.response(f);
+            sealedPlot->appendPointF(QPointF(f, db));
+        }
+        sealedPlot->draw3dbVLine();
+    } else if (ui->tabWidget->currentWidget() == ui->portedTab) {
+        qDebug() << "ported";
+        System s(&currentSpeaker, &currentPortedBox, currentSpeakerNumber);
+        portedPlot->clear();
+        for (double f = portedPlot->getXmin(); f < portedPlot->getXmax(); f *= pow(10, 1.0/100.0)) {
+            double db = s.response(f);
+            portedPlot->appendPointF(QPointF(f, db));
+        }
+        portedPlot->draw3dbVLine();
+    } else {
+        qDebug() << "bandpass";
+        System s(&currentSpeaker, &currentBandPassBox, currentSpeakerNumber);
+        bandpassPlot->clear();
+        for (double f = bandpassPlot->getXmin(); f < bandpassPlot->getXmax(); f *= pow(10, 1.0/100.0)) {
+            double db = s.response(f);
+            bandpassPlot->appendPointF(QPointF(f, db));
+        }
+        bandpassPlot->draw3dbVLine();
+    }
 }
 
 QString MainWindow::getHome()
@@ -670,7 +665,6 @@ void MainWindow::onBandpassOptimizeRequested(double s, double pa)
     if (ui->tabWidget->currentWidget() == ui->bandpassTab) {
         Optimizer optimizer(currentSpeaker, &currentBandPassBox, currentSpeakerNumber, this);
         optimizer.bandpassAlignS_Pa(s, pa);
-        emit currentBandPassBoxChanged(currentBandPassBox);
     }
 
     disconnect(bandpassDialog, &BandpassDialog::optimizeRequested, this, &MainWindow::onBandpassOptimizeRequested);
@@ -1010,7 +1004,7 @@ void MainWindow::linkTabs()
 #endif
 
     /* drivers number spin action */
-    connect(ui->numberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onNumberSpinChanged);
+    connect(ui->numberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onSiblingSpinChanged);
 
     connect(ui->sealedVolumeDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onSealedVolumeDoubleSpinChanged);
 
@@ -1019,7 +1013,7 @@ void MainWindow::linkTabs()
     connect(ui->portedQualityLossFactorSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onPortedQualityLossFactorSpinBoxChanged);
     connect(ui->portedPortsNumberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onPortedPortsNumberSpinChanged);
     connect(ui->portedPortDiameterDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onPortedPortDiameterDoubleSpinChanged);
-    connect(ui->portedPortSlotWidthButton, &QPushButton::clicked, this, &MainWindow::onPortedSlotPortActivated);
+    connect(ui->portedPortSlotWidthButton, &QPushButton::toggled, this, &MainWindow::onPortedSlotPortActivated);
     connect(ui->portedPortSlotWidthDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onPortedSlotWidthDoubleSpinChanged);
 
     connect(ui->bandPassSealedVolumeDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassSealedVolumeDoubleSpinChanged);
@@ -1028,7 +1022,7 @@ void MainWindow::linkTabs()
     connect(ui->bandPassQualityLossFactorSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onBandPassQualityLossFactorSpinBoxChanged);
     connect(ui->bandPassPortsNumberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onBandPassPortNumSpinChanged);
     connect(ui->bandPassPortDiameterDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassPortDiameterDoubleSpinChanged);
-    connect(ui->bandpassPortSlotWidthButton, &QPushButton::clicked, this, &MainWindow::onBandPassSlotPortActivated);
+    connect(ui->bandpassPortSlotWidthButton, &QPushButton::toggled, this, &MainWindow::onBandPassSlotPortActivated);
     connect(ui->bandpassPortSlotWidthDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassSlotWidthDoubleSpinChanged);
 }
 
@@ -1036,81 +1030,12 @@ void MainWindow::linkInternals()
 {
     connect(this, &MainWindow::currentSpeakerChanged, this, &MainWindow::onCurrentSpeakerChanged);
 
-    connect(this, &MainWindow::currentSealedBoxChanged, this, &MainWindow::onCurrentSealedBoxChanged);
-    connect(this, &MainWindow::currentPortedBoxChanged, this, &MainWindow::onCurrentPortedBoxChanged);
-    connect(this, &MainWindow::currentBandPassBoxChanged, this, &MainWindow::onCurrentBandPassBoxChanged);
+    connect(&currentSealedBox, &SealedBox::changed, this, &MainWindow::syncUiFromCurrentSealedBox);
+    connect(&currentPortedBox, &PortedBox::changed, this, &MainWindow::syncUiFromCurrentPortedBox);
+    connect(&currentBandPassBox, &BandPassBox::changed, this, &MainWindow::syncUiFromCurrentBandPassBox);
 
     connect(this->commandStack, &QUndoStack::canUndoChanged, ui->actionUndo, &QAction::setEnabled);
     connect(this->commandStack, &QUndoStack::canRedoChanged, ui->actionRedo, &QAction::setEnabled);
-}
-
-void MainWindow::unlinkMenus()
-{
-    disconnect(ui->actionProjectProperties, &QAction::triggered, this, &MainWindow::onProjectProperties);
-    disconnect(ui->actionProjectSave, &QAction::triggered, this, &MainWindow::onProjectSave);
-    disconnect(ui->actionProjectQuit, &QAction::triggered, this, &MainWindow::onProjectQuit);
-    disconnect(ui->actionSpeakerNew, &QAction::triggered, this, &MainWindow::onSpeakerNew);
-    disconnect(ui->actionSpeakerModify, &QAction::triggered, this, &MainWindow::onSpeakerModify);
-    disconnect(ui->actionSpeakerRemove, &QAction::triggered, this, &MainWindow::onSpeakerRemove);
-    disconnect(ui->actionProjectExport, &QAction::triggered, this, &MainWindow::onProjectExport);
-    disconnect(ui->actionProjectImport, &QAction::triggered, this, &MainWindow::onProjectImport);
-    disconnect(ui->actionEditOptimize, &QAction::triggered, this, &MainWindow::onEditOptimize);
-    disconnect(ui->actionSpeakerSearch, &QAction::triggered, this, &MainWindow::onSpeakerSearch);
-    disconnect(ui->actionProjectPrint, &QAction::triggered, this, &MainWindow::onProjectPrint);
-    disconnect(ui->actionAbout, &QAction::triggered, this, &MainWindow::onAboutAbout);
-
-    /* ported alignments sub-menu */
-    disconnect(ui->actionModerate_Inf, &QAction::triggered, this, &MainWindow::onAlignModerate_Inf);
-    disconnect(ui->actionLegendre, &QAction::triggered, this, &MainWindow::onAlignLegendre);
-    disconnect(ui->actionBessel, &QAction::triggered, this, &MainWindow::onAlignBessel);
-    disconnect(ui->actionBullock, &QAction::triggered, this, &MainWindow::onAlignBullock);
-    disconnect(ui->actionKeele_Hoge, &QAction::triggered, this, &MainWindow::onAlignKeele_Hoge);
-
-    /* bandpass alignment */
-    disconnect(ui->actionBandpass_alignment, &QAction::triggered, this, &MainWindow::onBandpassAlignment);
-}
-
-void MainWindow::unlinkTabs()
-{
-    disconnect(ui->tabWidget, &QTabWidget::currentChanged, this, &MainWindow::onCurrentTabChanged);
-
-    /* spk combos action */
-#if QT_VERSION >= QT_VERSION_CHECK(5,15,0)
-    disconnect(ui->vendorComboBox, &QComboBox::textActivated, this, &MainWindow::onVendorChanged);
-    disconnect(ui->modelComboBox, &QComboBox::textActivated, this, &MainWindow::onModelChanged);
-#else
-    disconnect(ui->vendorComboBox, QOverload<const QString&>::of(&QComboBox::activated), this, &MainWindow::onVendorChanged);
-    disconnect(ui->modelComboBox, QOverload<const QString&>::of(&QComboBox::activated), this, &MainWindow::onModelChanged);
-#endif
-
-    disconnect(ui->numberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onNumberSpinChanged);
-
-    disconnect(ui->sealedVolumeDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onSealedVolumeDoubleSpinChanged);
-
-    disconnect(ui->portedVolumeDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onPortedVolumeDoubleSpinChanged);
-    disconnect(ui->portedResonanceDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onPortedResonanceDoubleSpinChanged);
-    disconnect(ui->portedQualityLossFactorSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onPortedQualityLossFactorSpinBoxChanged);
-    disconnect(ui->portedPortsNumberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onPortedPortsNumberSpinChanged);
-    disconnect(ui->portedPortDiameterDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onPortedPortDiameterDoubleSpinChanged);
-    disconnect(ui->portedPortSlotWidthButton, &QPushButton::clicked, this, &MainWindow::onPortedSlotPortActivated);
-    disconnect(ui->portedPortSlotWidthDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onPortedSlotWidthDoubleSpinChanged);
-
-    disconnect(ui->bandPassSealedVolumeDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassSealedVolumeDoubleSpinChanged);
-    disconnect(ui->bandPassPortedVolumeDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassPortedVolumeDoubleSpinChanged);
-    disconnect(ui->bandPassPortedResonanceDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassPortedResonanceDoubleSpinChanged);
-    disconnect(ui->bandPassQualityLossFactorSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onBandPassQualityLossFactorSpinBoxChanged);
-    disconnect(ui->bandPassPortsNumberSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, &MainWindow::onBandPassPortNumSpinChanged);
-    disconnect(ui->bandPassPortDiameterDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassPortDiameterDoubleSpinChanged);
-    disconnect(ui->bandpassPortSlotWidthButton, &QPushButton::clicked, this, &MainWindow::onBandPassSlotPortActivated);
-    disconnect(ui->bandpassPortSlotWidthDoubleSpinBox, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &MainWindow::onBandPassSlotWidthDoubleSpinChanged);
-}
-
-void MainWindow::unlinkInternals()
-{
-    disconnect(this, &MainWindow::currentSpeakerChanged, this, &MainWindow::onCurrentSpeakerChanged);
-    disconnect(this, &MainWindow::currentSealedBoxChanged, this, &MainWindow::onCurrentSealedBoxChanged);
-    disconnect(this, &MainWindow::currentPortedBoxChanged, this, &MainWindow::onCurrentPortedBoxChanged);
-    disconnect(this, &MainWindow::currentBandPassBoxChanged, this, &MainWindow::onCurrentBandPassBoxChanged);
 }
 
 void MainWindow::onSpeakerNew()
@@ -1173,7 +1098,7 @@ void MainWindow::onSpeakerInserted(Speaker spk)
         ui->modelComboBox->setItemText(idx, spk.getModel());
 
         currentSpeaker = spk;
-        emit currentSpeakerChanged(currentSpeaker);
+        emit currentSpeakerChanged();
     } else {
         int idx = ui->vendorComboBox->findText(spk.getVendor());
         if (idx == -1)
@@ -1206,15 +1131,12 @@ void MainWindow::onEditOptimize()
     if (ui->tabWidget->currentWidget() == ui->sealedTab) {
         Optimizer optimizer(currentSpeaker, &currentSealedBox, currentSpeakerNumber, this);
         optimizer.genericOptimizeBox();
-        emit currentSealedBoxChanged(currentSealedBox);
     } else if (ui->tabWidget->currentWidget() == ui->portedTab) {
         Optimizer optimizer(currentSpeaker, &currentPortedBox, currentSpeakerNumber, this);
         optimizer.genericOptimizeBox();
-        emit currentPortedBoxChanged(currentPortedBox);
     } else {
         Optimizer optimizer(currentSpeaker, &currentBandPassBox, currentSpeakerNumber, this);
         optimizer.genericOptimizeBox();
-        emit currentBandPassBoxChanged(currentBandPassBox);
     }
 }
 
@@ -1223,7 +1145,6 @@ void MainWindow::onAlignModerate_Inf()
     if (ui->tabWidget->currentWidget() == ui->portedTab) {
         Optimizer optimzer(currentSpeaker, &currentPortedBox, currentSpeakerNumber, this);
         optimzer.portedAlignModerate_Inf();
-        emit currentPortedBoxChanged(currentPortedBox);
     }
 }
 
@@ -1232,7 +1153,6 @@ void MainWindow::onAlignLegendre()
     if (ui->tabWidget->currentWidget() == ui->portedTab) {
         Optimizer optimizer(currentSpeaker, &currentPortedBox, currentSpeakerNumber, this);
         optimizer.portedAlignLegendre();
-        emit currentPortedBoxChanged(currentPortedBox);
     }
 }
 
@@ -1241,7 +1161,6 @@ void MainWindow::onAlignBessel()
     if (ui->tabWidget->currentWidget() == ui->portedTab) {
         Optimizer optimzer(currentSpeaker, &currentPortedBox, currentSpeakerNumber, this);
         optimzer.portedAlignBessel();
-        emit currentPortedBoxChanged(currentPortedBox);
     }
 }
 
@@ -1251,7 +1170,6 @@ void MainWindow::onAlignKeele_Hoge()
     if (ui->tabWidget->currentWidget() == ui->portedTab) {
         Optimizer optimizer(currentSpeaker, &currentPortedBox, currentSpeakerNumber, this);
         optimizer.portedAlignKeele_Hoge();
-        emit currentPortedBoxChanged(currentPortedBox);
     }
 }
 
@@ -1261,7 +1179,6 @@ void MainWindow::onAlignBullock()
     if (ui->tabWidget->currentWidget() == ui->portedTab) {
         Optimizer optimizer(currentSpeaker, &currentPortedBox, currentSpeakerNumber, this);
         optimizer.portedAlignBullock();
-        emit currentPortedBoxChanged(currentPortedBox);
     }
 }
 
@@ -1328,8 +1245,8 @@ void MainWindow::onSearchRequested(const QString& param, double min, double max)
 
     QList<Speaker> speakers = SpeakerDb::getByValue(param, min, max);
     listDialog = new ListDialog(speakers, this);
-    connect(listDialog, &ListDialog::speakerItemSelected, this, &MainWindow::onSpeakerItemSelected);
-    connect(listDialog, &ListDialog::speakerItemCancelled, this, &MainWindow::onSpeakerItemCancelled);
+    connect(listDialog, &ListDialog::speakerItemSelected, this, &MainWindow::onSearchSpeakerItemSelected);
+    connect(listDialog, &ListDialog::speakerItemCancelled, this, &MainWindow::onSearchSpeakerItemCancelled);
     listDialog->show();
 }
 
@@ -1342,25 +1259,30 @@ void MainWindow::onSearchCancelled()
     searchDialog = nullptr;
 }
 
-void MainWindow::onSpeakerItemSelected(QString title, const Speaker& speaker)
+void MainWindow::onSearchSpeakerItemSelected(QString title, const Speaker& speaker)
 {
     qDebug() << title;
+
     if (speaker.isValid()) {
-        setCurrentSpeaker(speaker);
-        syncUiFromCurrentSpeaker(speaker);
+        this->commandStack->beginMacro("changing loudspeaker");
+        VendorCommand* vnd = new VendorCommand(currentSpeaker.getVendor(), speaker.getVendor(), currentSpeaker, this);
+        this->commandStack->push(vnd);
+        ModelCommand* mod = new ModelCommand(currentSpeaker.getModel(), speaker.getModel(), this);
+        this->commandStack->push(mod);
+        this->commandStack->endMacro();
     }
 
-    disconnect(listDialog, &ListDialog::speakerItemSelected, this, &MainWindow::onSpeakerItemSelected);
-    disconnect(listDialog, &ListDialog::speakerItemCancelled, this, &MainWindow::onSpeakerItemCancelled);
+    disconnect(listDialog, &ListDialog::speakerItemSelected, this, &MainWindow::onSearchSpeakerItemSelected);
+    disconnect(listDialog, &ListDialog::speakerItemCancelled, this, &MainWindow::onSearchSpeakerItemCancelled);
     listDialog->close();
     listDialog->deleteLater();
     listDialog = nullptr;
 }
 
-void MainWindow::onSpeakerItemCancelled()
+void MainWindow::onSearchSpeakerItemCancelled()
 {
-    disconnect(listDialog, &ListDialog::speakerItemSelected, this, &MainWindow::onSpeakerItemSelected);
-    disconnect(listDialog, &ListDialog::speakerItemCancelled, this, &MainWindow::onSpeakerItemCancelled);
+    disconnect(listDialog, &ListDialog::speakerItemSelected, this, &MainWindow::onSearchSpeakerItemSelected);
+    disconnect(listDialog, &ListDialog::speakerItemCancelled, this, &MainWindow::onSearchSpeakerItemCancelled);
     listDialog->close();
     listDialog->deleteLater();
     listDialog = nullptr;
@@ -1385,32 +1307,28 @@ void MainWindow::onCurrentTabChanged(int tab)
     {
         setActivateActions(alignments, false);
         ui->actionBandpass_alignment->setEnabled(false);
-
-        syncUiFromCurrentSealedBox(currentSealedBox);
         break;
     }
     case 1:
     {
         setActivateActions(alignments, true);
         ui->actionBandpass_alignment->setEnabled(false);
-
-        syncUiFromCurrentPortedBox(currentPortedBox);
         break;
     }
     case 2:
     {
         setActivateActions(alignments, false);
         ui->actionBandpass_alignment->setEnabled(true);
-
-        syncUiFromCurrentBandPassBox(currentBandPassBox);
         break;
     }
     default:
         break;
     }
+
+    syncPlot();
 }
 
-void MainWindow::onNumberSpinChanged(int number) {
+void MainWindow::onSiblingSpinChanged(int number) {
     if (currentSpeakerNumber == number)
         return;
 
@@ -1419,19 +1337,14 @@ void MainWindow::onNumberSpinChanged(int number) {
 }
 
 void MainWindow::changeSpeakerNumber(int number) {
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     /* order is very important to avoid crash loop */
     currentSpeakerNumber = number;
     ui->numberSpinBox->setValue(number);
 
-    /* the user may have used the "?" fake speaker */
-    if (!currentSpeaker.isValid()) {
-        qDebug() << "invalid speaker, not computing.";
-        return;
-    }
-
-    syncUiFromCurrentSealedBox(currentSealedBox);
-    syncUiFromCurrentPortedBox(currentPortedBox);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+    plotTimer.start();
 }
 
 void MainWindow::onVendorChanged(QString vendor)
@@ -1470,6 +1383,9 @@ void MainWindow::onVendorChanged(QString vendor)
 
 void MainWindow::changeVendor(const QString& vendor, const Speaker& oldspeaker)
 {
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     ui->vendorComboBox->setCurrentIndex(ui->vendorComboBox->findText(vendor));
 
     /* fill speakers of this vendor */
@@ -1486,6 +1402,8 @@ void MainWindow::changeVendor(const QString& vendor, const Speaker& oldspeaker)
         ui->modelComboBox->setCurrentIndex(0);
         setCurrentSpeaker(Speaker());
     }
+
+    plotTimer.start();
 }
 
 void MainWindow::onModelChanged(QString model)
@@ -1526,13 +1444,19 @@ void MainWindow::onModelChanged(QString model)
     this->commandStack->push(com);
 
     if (oldSpeaker.getVendor() != currentSpeaker.getVendor()) {
-        oldSpeaker = currentSpeaker;
+        /* appears on tab change with old invalid speaker */
+        if (this->commandStack->isClean())
+            return;
+
         this->commandStack->endMacro();
     }
 }
 
 void MainWindow::changeModel(const QString& model)
 {
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     ui->modelComboBox->setCurrentIndex(ui->modelComboBox->findText(model));
 
     /* change model */
@@ -1543,47 +1467,36 @@ void MainWindow::changeModel(const QString& model)
 
     QString vendor = ui->vendorComboBox->currentText();
     setCurrentSpeaker(SpeakerDb::getByVendorAndModel(vendor, model));
+
+    plotTimer.start();
 }
 
-void MainWindow::onCurrentSpeakerChanged(const Speaker &spk)
+void MainWindow::onCurrentSpeakerChanged()
 {
-    ui->splValueLabel->setNum(spk.getSpl());
-    ui->fsValueLabel->setNum(spk.getFs());
-    ui->qtsValueLabel->setNum(spk.getQts());
-    ui->vasValueLabel->setNum(spk.getVas());
-    ui->diaValueLabel->setNum(spk.getDia());
-    ui->zValueLabel->setNum(spk.getZ());
-    ui->vcValueLabel->setNum(spk.getVc());
-
-    /* the user may have activated the "?" fake speaker */
-    if (!spk.isValid()) {
-        qDebug() << "invalid speaker, not computing.";
-        return;
-    }
-
-    syncUiFromCurrentSealedBox(currentSealedBox);
-    syncUiFromCurrentPortedBox(currentPortedBox);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+    ui->splValueLabel->setNum(currentSpeaker.getSpl());
+    ui->fsValueLabel->setNum(currentSpeaker.getFs());
+    ui->qtsValueLabel->setNum(currentSpeaker.getQts());
+    ui->vasValueLabel->setNum(currentSpeaker.getVas());
+    ui->diaValueLabel->setNum(currentSpeaker.getDia());
+    ui->zValueLabel->setNum(currentSpeaker.getZ());
+    ui->vcValueLabel->setNum(currentSpeaker.getVc());
 }
 
 void MainWindow::onSealedVolumeDoubleSpinChanged(double val)
 {
-    SealedVolumeCommand* com = new SealedVolumeCommand (currentSealedBox.getVolume(), val, this);
+    SealedVolumeCommand* com = new SealedVolumeCommand(currentSealedBox.getVolume(), val, this);
     this->commandStack->push(com);
 }
 
 void MainWindow::changeSealedVolume(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentSealedBox.setVolume(val);
-    syncUiFromCurrentSealedBox(currentSealedBox);
-}
-
-void MainWindow::onCurrentSealedBoxChanged(const SealedBox &box)
-{
-    if (!currentSpeaker.isValid())
-        return;
-
-    syncUiFromCurrentSealedBox(box);
+    plotTimer.start();
 }
 
 void MainWindow::onPortedVolumeDoubleSpinChanged(double val)
@@ -1594,9 +1507,15 @@ void MainWindow::onPortedVolumeDoubleSpinChanged(double val)
 
 void MainWindow::changePortedVolume(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setBoxVolume(val);
     currentPortedBox.updatePorts(currentSpeaker.getSd() * currentSpeakerNumber, currentSpeaker.getXmax());
-    syncUiFromCurrentPortedBox(currentPortedBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onPortedResonanceDoubleSpinChanged(double val)
@@ -1609,22 +1528,30 @@ void MainWindow::onPortedQualityLossFactorSpinBoxChanged(int val)
 {
     PortedQualityCommand* com = new PortedQualityCommand (currentPortedBox.getLossQualityFactor(), val, this);
     this->commandStack->push(com);
-
-    currentPortedBox.setLossQualityFactor(val);
-    syncUiFromCurrentPortedBox(currentPortedBox);
 }
 
 void MainWindow::changePortedResFreq(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setResFreq(val);
     currentPortedBox.updatePorts(currentSpeaker.getSd() * currentSpeakerNumber, currentSpeaker.getXmax());
-    syncUiFromCurrentPortedBox(currentPortedBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::changePortedQualityLossFactor(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setLossQualityFactor(val);
-    syncUiFromCurrentPortedBox(currentPortedBox);
+    plotTimer.start();
 }
 
 void MainWindow::onPortedPortsNumberSpinChanged(int val)
@@ -1635,9 +1562,15 @@ void MainWindow::onPortedPortsNumberSpinChanged(int val)
 
 void MainWindow::changePortedPortNumber(unsigned int val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setPortNum(val);
     currentPortedBox.updatePorts(currentSpeaker.getSd()* currentSpeakerNumber, currentSpeaker.getXmax());
-    syncUiFromCurrentPortedBox(currentPortedBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onPortedPortDiameterDoubleSpinChanged(double val)
@@ -1649,11 +1582,16 @@ void MainWindow::onPortedPortDiameterDoubleSpinChanged(double val)
 
 void MainWindow::changePortedPortDiam(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setPortDiam(val);
     currentPortedBox.updateSlots();
     currentPortedBox.updatePortsLength();
 
-    syncUiFromCurrentPortedBox(currentPortedBox);
+    plotTimer.start();
 }
 
 void MainWindow::onPortedSlotPortActivated(bool checked)
@@ -1664,12 +1602,17 @@ void MainWindow::onPortedSlotPortActivated(bool checked)
 
 void MainWindow::changePortedSlotPortActivation(bool checked)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setSlotPortActivated(checked);
 
     ui->portedPortSlotWidthDoubleSpinBox->setEnabled(checked);
     ui->portedPortSlotHeightLineEdit->setEnabled(checked);
 
-    syncUiFromCurrentPortedBox(currentPortedBox);
+    plotTimer.start();
 }
 
 void MainWindow::onPortedSlotWidthDoubleSpinChanged(double val)
@@ -1680,17 +1623,14 @@ void MainWindow::onPortedSlotWidthDoubleSpinChanged(double val)
 
 void MainWindow::changePortedSlotWidth(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentPortedBox.setSlotWidth(val);
 
-    syncUiFromCurrentPortedBox(currentPortedBox);
-}
-
-void MainWindow::onCurrentPortedBoxChanged(const PortedBox &box)
-{
-    if (!currentSpeaker.isValid())
-        return;
-
-    syncUiFromCurrentPortedBox(box);
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassSealedVolumeDoubleSpinChanged(double val)
@@ -1701,8 +1641,14 @@ void MainWindow::onBandPassSealedVolumeDoubleSpinChanged(double val)
 
 void MainWindow::changeBPSealedVolume(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setSealedBoxVolume(val);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassPortedVolumeDoubleSpinChanged(double val)
@@ -1713,9 +1659,13 @@ void MainWindow::onBandPassPortedVolumeDoubleSpinChanged(double val)
 
 void MainWindow::changeBPPortedVolume(double val)
 {
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setPortedBoxVolume(val);
     currentBandPassBox.updatePortedBoxPorts(currentSpeaker.getSd() * currentSpeakerNumber, currentSpeaker.getXmax());
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassPortedResonanceDoubleSpinChanged(double val)
@@ -1732,15 +1682,27 @@ void MainWindow::onBandPassQualityLossFactorSpinBoxChanged(int val)
 
 void MainWindow::changeBPPortedResFreq(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setPortedBoxResFreq(val);
     currentBandPassBox.updatePortedBoxPorts(currentSpeaker.getSd() * currentSpeakerNumber, currentSpeaker.getXmax());
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::changeBPQualityLossFactor(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setLossQualityFactor(val);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassPortNumSpinChanged(int val)
@@ -1751,9 +1713,15 @@ void MainWindow::onBandPassPortNumSpinChanged(int val)
 
 void MainWindow::changeBPPortedPortNumber(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setPortedBoxPortNum(val);
     currentBandPassBox.updatePortedBoxPorts(currentSpeaker.getSd() * currentSpeakerNumber, currentSpeaker.getXmax());
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassPortDiameterDoubleSpinChanged(double val)
@@ -1765,9 +1733,15 @@ void MainWindow::onBandPassPortDiameterDoubleSpinChanged(double val)
 
 void MainWindow::changeBPPortedPortDiam(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setPortedBoxPortDiam(val);
     currentBandPassBox.updatePortedBoxPortsLength();
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassSlotPortActivated(bool checked)
@@ -1778,17 +1752,28 @@ void MainWindow::onBandPassSlotPortActivated(bool checked)
 
 void MainWindow::changeBPPortedSlotPortActivation(bool checked)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setPortedBoxSlotPortActivated(checked);
     ui->bandpassPortSlotWidthDoubleSpinBox->setEnabled(checked);
     ui->bandpassPortSlotHeightLineEdit->setEnabled(checked);
 
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+    plotTimer.start();
 }
 
 void MainWindow::changeBPPortedSlotWidth(double val)
 {
+    qDebug() << __func__;
+
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
     currentBandPassBox.setPortedBoxSlotWidth(val);
-    syncUiFromCurrentBandPassBox(currentBandPassBox);
+
+    plotTimer.start();
 }
 
 void MainWindow::onBandPassSlotWidthDoubleSpinChanged(double val)
@@ -1797,11 +1782,4 @@ void MainWindow::onBandPassSlotWidthDoubleSpinChanged(double val)
     this->commandStack->push(com);
 }
 
-void MainWindow::onCurrentBandPassBoxChanged(const BandPassBox &box)
-{
-    if (!currentSpeaker.isValid())
-        return;
-
-    syncUiFromCurrentBandPassBox(box);
-}
 // vim:sw=4:ts=4:et

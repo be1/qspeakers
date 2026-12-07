@@ -31,6 +31,7 @@ public:
 
     QUndoStack *getCommandStack() { return this->commandStack; }
 
+    bool projectSaved;
     void changeSpeakerNumber(int number);
     void changeVendor(const QString &vendor, const Speaker& oldspeaker);
     void changeModel(const QString &model);
@@ -55,12 +56,10 @@ public:
     void exportScad2D(const QString& outfileName, int tabindex, qreal margin, qreal thick, qreal saw);
     void exportScad(const QString &scad, const QString& outfileName, int tabindex, qreal maring, qreal thick, qreal saw);
 signals:
-    void currentSpeakerChanged(Speaker spk);
-    void currentSealedBoxChanged(SealedBox box);
-    void currentPortedBoxChanged(PortedBox box);
-    void currentBandPassBoxChanged(BandPassBox box);
+    void currentSpeakerChanged();
 
 public slots:
+    void syncPlot();
     void onProjectProperties();
     void onProjectSave();
     void onProjectExport();
@@ -84,20 +83,16 @@ public slots:
 
     void onSearchRequested(const QString& param, double min, double max);
     void onSearchCancelled();
-    void onSpeakerItemSelected(QString title, const Speaker &speaker);
-    void onSpeakerItemCancelled();
+    void onSearchSpeakerItemSelected(QString title, const Speaker &speaker);
+    void onSearchSpeakerItemCancelled();
 
     void onCurrentTabChanged(int tab);
 
-    void onNumberSpinChanged(int number);
+    void onSiblingSpinChanged(int number);
     void onVendorChanged(QString vendor);
     void onModelChanged(QString model);
 
-    void onCurrentSpeakerChanged(const Speaker& spk);
-
-    void onCurrentSealedBoxChanged(const SealedBox& box);
-    void onCurrentPortedBoxChanged(const PortedBox& box);
-    void onCurrentBandPassBoxChanged(const BandPassBox& box);
+    void onCurrentSpeakerChanged();
 
     void onSealedVolumeDoubleSpinChanged(double val);
 
@@ -145,10 +140,12 @@ protected:
     void unlinkTabs();
     void unlinkInternals();
     bool print(QPrinter* printer);
-    void syncUiFromCurrentSpeaker(const Speaker &spk);
-    void syncUiFromCurrentSealedBox(const SealedBox& box);
-    void syncUiFromCurrentPortedBox(const PortedBox& box);
-    void syncUiFromCurrentBandPassBox(const BandPassBox& box);
+
+    void syncUiFromCurrentSpeaker();
+    void syncUiFromCurrentSealedBox();
+    void syncUiFromCurrentPortedBox();
+    void syncUiFromCurrentBandPassBox();
+
     void setActivateActions(QList<QAction *> actions, bool enable);
     void setCurrentSpeaker(const Speaker& spk);
     void saveSize();
@@ -165,7 +162,6 @@ private:
     static QString getHome();
 
     Ui::MainWindow *ui;
-    bool projectSaved;
     bool isModifying;
     SpeakerDialog *spkDialog;
     QFileDialog *fileDialog;
@@ -195,6 +191,7 @@ private:
     QAction *recentFileActs[MaxRecentFiles];
 
     ProjectProperties projectProperties;
+    QTimer plotTimer;
 };
 
 #endif // MAINWINDOW_H

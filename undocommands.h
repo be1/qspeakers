@@ -8,18 +8,13 @@ class GenericCommand: public QUndoCommand
 {
 public:
     GenericCommand(QObject *parent)
-        : manual(true), mainwindow(static_cast<MainWindow*>(parent)) {}
-
-    void undo() override {
-        this->manual = false;
-    }
+        : mainwindow(static_cast<MainWindow*>(parent)) {}
 
     void redo() override {
-        this->manual = false;
+        this->mainwindow->projectSaved = false;
     }
 
 protected:
-    bool manual;
     MainWindow* mainwindow;
 };
 
