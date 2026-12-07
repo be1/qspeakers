@@ -9,6 +9,9 @@
 #include <QPainter>
 #include <QRectF>
 
+#define AIR_RHO 1.204 // Kg/m³ @ +20° Celsius
+#define AIR_C 343.4 // m/s @ +20° Celsius
+
 class Speaker
 {
 
@@ -27,6 +30,7 @@ public:
 
     void setFs(double val);
     void setVas(double val);
+    void setCms(double val);
     void setRe(double val);
     void setQts(double val);
     void setSd(double val);
@@ -35,6 +39,8 @@ public:
     void setLe(double val);
     void setQms(double val);
     void setQes(double val);
+    void setRms(double val);
+    void setMms(double val);
     void setSpl(double val);
     void setPe(double val);
     void setBL(double val);
@@ -49,6 +55,7 @@ public:
     double getFs(void) const;
     double getVas(void) const;
     double getRe(void) const;
+    double getCms(void) const;
     double getQts(void) const;
     double getSd(void) const;
     double getXmax() const;
@@ -56,6 +63,8 @@ public:
     double getLe() const;
     double getQms() const;
     double getQes() const;
+    double getRms() const;
+    double getMms() const;
     double getSpl() const;
     double getPe() const;
     double getBL() const;
@@ -64,7 +73,7 @@ public:
 
     QDomElement toDomElement(QDomDocument& doc) const;
     void fromDomElement(const QDomElement& el);
-    void render(QPainter *painter, const QRectF& area);
+    void render(QPainter *painter, const QRectF& area) const;
 
 private:
     QString vendor;
@@ -74,11 +83,14 @@ private:
     double fs; // Hz (resonance frequency)
     double vas; // L (equivalent volume of air)
     double re; // Ohm (DC resistance)
+    double cms; // M/N
     double qts; // unitless (total Q)
     double sd; // m² (effective piston area)
     double z; // Ohm (nominal impedance)
     double qms; // unitless (mechanical Q)
     double qes; // unitless (electrical Q)
+    double rms;
+    double mms;
     double spl; // dB (sensitivity at 1W power input, in 1m distance)
 
     // Voice coil parameters

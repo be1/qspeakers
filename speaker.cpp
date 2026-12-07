@@ -4,15 +4,20 @@
 #include <cmath>
 #include <cfloat>
 
+#include "speaker.h"
+
 Speaker::Speaker() :
     fs(0.0),
     vas(0.0),
     re(0.0),
+    cms(0.0),
     qts(0.0),
     sd(0.0),
     z(0.0),
     qms(0.0),
     qes(0.0),
+    rms(0.0),
+    mms(0.0),
     spl(0.0),
     pe(0.0),
     le(0.0),
@@ -138,6 +143,11 @@ void Speaker::setVas(double val)
     vas = val;
 }
 
+void Speaker::setCms(double val)
+{
+    cms = val;
+}
+
 void Speaker::setRe(double val)
 {
     re = val;
@@ -176,6 +186,16 @@ void Speaker::setQms(double val)
 void Speaker::setQes(double val)
 {
     qes = val;
+}
+
+void Speaker::setRms(double val)
+{
+    rms = val;
+}
+
+void Speaker::setMms(double val)
+{
+    mms = val;
 }
 
 void Speaker::setSpl(double val)
@@ -219,13 +239,27 @@ void Speaker::computeEmptyParams()
     }
 
     if (fs && re && qes && vas && sd) {
+        if (!mms) {
+            qDebug() << "computing mms";
+            mms = 1. / (pow(2. * M_PI * fs, 2) * ((vas / 1000.) / (AIR_RHO * pow(AIR_C, 2.) * pow(sd, 2.))));
+        }
+
         if (!bl) {
             qDebug() << "computing bl";
-            const double rho = 1.204; // Kg/m³ @ +20° Celsius
-            const double c = 343.5; // m/s @ +20° Celsius
-
-            double mms = 1. / (pow(2. * M_PI * fs, 2) * ((vas / 1000.) / (rho * pow(c, 2.) * pow(sd, 2.))));
             bl = sqrt(2 * M_PI * fs * re * mms / qes);
+        }
+    }
+
+    if (fs && mms && qms) {
+        if (!rms) {
+            qDebug() << "computing rms";
+            rms = (2 * M_PI * mms) / qms;
+        }
+    }
+
+    if (vas && sd) {
+        if (!cms) {
+            cms = vas / (AIR_RHO * pow(AIR_C, 2.)) * pow(sd, 2.);
         }
     }
 
@@ -255,6 +289,11 @@ double Speaker::getVas() const
 double Speaker::getRe() const
 {
     return re;
+}
+
+double Speaker::getCms() const
+{
+    return cms;
 }
 
 double Speaker::getQts() const
@@ -290,6 +329,16 @@ double Speaker::getQms() const
 double Speaker::getQes() const
 {
     return qes;
+}
+
+double Speaker::getRms() const
+{
+    return rms;
+}
+
+double Speaker::getMms() const
+{
+    return mms;
 }
 
 double Speaker::getSpl() const
@@ -370,7 +419,7 @@ void Speaker::fromDomElement(const QDomElement &el)
     vc = vc ? vc : 1;
 }
 
-void Speaker::render(QPainter *painter, const QRectF &area)
+void Speaker::render(QPainter *painter, const QRectF &area) const
 {
     QFont orig = painter->font();
 
