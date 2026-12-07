@@ -60,6 +60,16 @@ void Plot::plot(const QList<double> x, QList<double> y)
 void Plot::clear()
 {
     curve->clear();
+    if (vLine3db) {
+        this->scene()->removeItem(vLine3db);
+        delete vLine3db;
+        vLine3db = nullptr;
+    }
+    if (vLabel3db) {
+        this->scene()->removeItem(vLabel3db);
+        delete vLabel3db;
+        vLabel3db = nullptr;
+    }
 }
 
 void Plot::setUseOpenGL(bool enable)
