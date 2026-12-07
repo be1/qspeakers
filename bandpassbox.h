@@ -11,6 +11,8 @@
 
 class BandPassBox : public Box
 {
+    Q_OBJECT
+
 public:
     BandPassBox(double svol = 0.1,
                 double pvol = 0.01,

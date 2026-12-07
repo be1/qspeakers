@@ -13,52 +13,84 @@ PortedBox::PortedBox(double volume,
                      double qloss)
     : box(volume)
 {
-    setResFreq(resfreq);
+    resFreq = resfreq;
     qLossFactor = qloss;
     portNum = portnum;
-    setPortDiam(portdiam);
-    setPortLen(portlen);
+    portDiam = portdiam;
+    portLen = portlen;
     slotActivated = false;
 }
 
 void PortedBox::setBoxVolume(double vol)
 {
+    if (box.getVolume() == vol)
+        return;
+
     box.setVolume(vol);
+    emit changed();
 }
 
 void PortedBox::setPortNum(unsigned int value)
 {
+    if (portNum == value)
+        return;
+
     portNum = value;
+    emit changed();
 }
 
 void PortedBox::setPortLen(double len)
 {
-    portLen = double ((int)(len * 100) / 100.0);
+    if (portLen == len)
+        return;
+
+    portLen = len;
+    emit changed();
 }
 
 void PortedBox::setPortDiam(double diam)
 {
-    portDiam = double ((int)(diam * 100) / 100.0);
+    if (portDiam == diam)
+        return;
+
+    portDiam = diam;
+    emit changed();
 }
 
 void PortedBox::setSlotWidth(double width)
 {
-    slotWidth = double ((int)(width * 100) / 100.0);
+    if (slotWidth == width)
+        return;
+
+    slotWidth = width;
+    emit changed();
 }
 
 void PortedBox::setResFreq(double value)
 {
-    resFreq = double ((int)(value * 100) / 100.0);
+    if (resFreq == value)
+        return;
+
+    resFreq = value;
+    emit changed();
 }
 
 void PortedBox::setLossQualityFactor(double newQualityFactor)
 {
+    if (qLossFactor == newQualityFactor)
+        return;
+
     qLossFactor = newQualityFactor;
+    emit changed();
 }
 
 void PortedBox::setSlotPortActivated(bool enable)
 {
+    if (slotActivated == enable)
+        return;
+
     slotActivated = enable;
+    emit changed();
 }
 
 double PortedBox::getBoxVolume() const
@@ -134,7 +166,7 @@ void PortedBox::updateSlots()
 
     /* consider "width" over "height" and reset if too small */
     if (slotWidth == 0.0)
-        slotWidth = double ((int)(s * 100) / 100.0);
+        setSlotWidth(s);
 }
 
 void PortedBox::updatePortsLength()

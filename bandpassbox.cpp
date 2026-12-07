@@ -13,47 +13,83 @@ BandPassBox::BandPassBox(double svol, double pvol, double pfreq, unsigned int pn
 
 void BandPassBox::setLossQualityFactor(double newQualityFactor)
 {
+    if (qLossFactor == newQualityFactor)
+        return;
+
     qLossFactor = newQualityFactor;
+    emit changed();
 }
 
 void BandPassBox::setSealedBoxVolume(double vol)
 {
+    if (sealedBox.getVolume() == vol)
+        return;
+
     sealedBox.setVolume(vol);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxVolume(double vol)
 {
+    if (portedBox.getBoxVolume() == vol)
+        return;
+
     portedBox.setBoxVolume(vol);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxPortNum(unsigned int val)
 {
+    if (portedBox.getPortNum() == val)
+        return;
+
     portedBox.setPortNum(val);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxPortLen(double len)
 {
+    if (portedBox.getPortLen() == len)
+        return;
+
     portedBox.setPortLen(len);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxPortDiam(double diam)
 {
+    if (portedBox.getPortDiam() == diam)
+        return;
+
     portedBox.setPortDiam(diam);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxSlotWidth(double width)
 {
+    if (portedBox.getSlotWidth() == width)
+        return;
+
     portedBox.setSlotWidth(width);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxResFreq(double freq)
 {
+    if (portedBox.getResFreq() == freq)
+        return;
+
     portedBox.setResFreq(freq);
+    emit changed();
 }
 
 void BandPassBox::setPortedBoxSlotPortActivated(bool enable)
 {
+    if (portedBox.getSlotPortActivated() == enable)
+        return;
+
     portedBox.setSlotPortActivated(enable);
+    emit changed();
 }
 
 void BandPassBox::updatePortedBoxPorts(double sd, double xmax)

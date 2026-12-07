@@ -11,6 +11,8 @@
 
 class PortedBox : public Box
 {
+    Q_OBJECT
+
 public:
     PortedBox(double volume = 0.01, double resfreq = 1, unsigned int portnum = 1, double portdiam = 0, double portlen = 0, double qloss = 7.0);
     void setBoxVolume(double vol);

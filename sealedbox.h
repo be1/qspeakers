@@ -10,6 +10,8 @@
 
 class SealedBox : public Box
 {
+    Q_OBJECT
+
 public:
     SealedBox(double vol = 0.01);
     void setVolume(double vol);
