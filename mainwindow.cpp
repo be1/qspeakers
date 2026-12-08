@@ -153,6 +153,7 @@ MainWindow::MainWindow(QWidget *parent) :
     plotTimer.setSingleShot(true);
     plotTimer.setInterval(100);
     connect(&plotTimer, &QTimer::timeout, this, &MainWindow::syncPlot);
+    plotTimer.start();
 
     syncUiFromCurrentSpeaker();
     syncUiFromCurrentSealedBox();
@@ -389,7 +390,10 @@ bool MainWindow::loadFile(const QString& fileName)
     syncUiFromCurrentSealedBox();
     syncUiFromCurrentPortedBox();
     syncUiFromCurrentBandPassBox();
-    syncPlot();
+    if (plotTimer.isActive())
+        plotTimer.stop();
+
+    plotTimer.start();
 
     ui->tabWidget->setCurrentIndex(currentTabIndex);
 
@@ -481,6 +485,7 @@ void MainWindow::syncUiFromCurrentSpeaker()
         }
     }
 
+    QSignalBlocker sb1(ui->numberSpinBox);
     ui->numberSpinBox->setValue(currentSpeakerNumber);
 
     /* display speaker's values */
@@ -495,12 +500,21 @@ void MainWindow::syncUiFromCurrentSpeaker()
 
 void MainWindow::syncUiFromCurrentSealedBox()
 {
+    QSignalBlocker sb1(ui->sealedVolumeDoubleSpinBox);
     ui->sealedVolumeDoubleSpinBox->setValue(currentSealedBox.getVolume());
 }
 
 
 void MainWindow::syncUiFromCurrentPortedBox()
 {
+    QSignalBlocker sb1(ui->portedVolumeDoubleSpinBox);
+    QSignalBlocker sb2(ui->portedResonanceDoubleSpinBox);
+    QSignalBlocker sb3(ui->portedQualityLossFactorSpinBox);
+    QSignalBlocker sb4(ui->portedPortsNumberSpinBox);
+    QSignalBlocker sb5(ui->portedPortDiameterDoubleSpinBox);
+    QSignalBlocker sb6(ui->portedPortSlotWidthButton);
+    QSignalBlocker sb7(ui->portedPortSlotWidthDoubleSpinBox);
+
     ui->portedVolumeDoubleSpinBox->setValue(currentPortedBox.getBoxVolume());
     ui->portedResonanceDoubleSpinBox->setValue(currentPortedBox.getResFreq());
     ui->portedQualityLossFactorSpinBox->setValue(currentPortedBox.getLossQualityFactor());
@@ -517,6 +531,15 @@ void MainWindow::syncUiFromCurrentPortedBox()
 
 void MainWindow::syncUiFromCurrentBandPassBox()
 {
+    QSignalBlocker sb1(ui->bandPassSealedVolumeDoubleSpinBox);
+    QSignalBlocker sb2(ui->bandPassPortedVolumeDoubleSpinBox);
+    QSignalBlocker sb3(ui->bandPassPortedResonanceDoubleSpinBox);
+    QSignalBlocker sb4(ui->bandPassQualityLossFactorSpinBox);
+    QSignalBlocker sb5(ui->bandPassPortsNumberSpinBox);
+    QSignalBlocker sb6(ui->bandPassPortDiameterDoubleSpinBox);
+    QSignalBlocker sb7(ui->bandpassPortSlotWidthButton);
+    QSignalBlocker sb8(ui->bandpassPortSlotWidthDoubleSpinBox);
+
     ui->bandPassSealedVolumeDoubleSpinBox->setValue(currentBandPassBox.getSealedBoxVolume());
     ui->bandPassPortedVolumeDoubleSpinBox->setValue(currentBandPassBox.getPortedBoxVolume());
     ui->bandPassPortedResonanceDoubleSpinBox->setValue(currentBandPassBox.getPortedBoxResFreq());
@@ -1484,6 +1507,9 @@ void MainWindow::onCurrentSpeakerChanged()
 
 void MainWindow::onSealedVolumeDoubleSpinChanged(double val)
 {
+    if (currentSealedBox.getVolume() == val)
+        return;
+
     SealedVolumeCommand* com = new SealedVolumeCommand(currentSealedBox.getVolume(), val, this);
     this->commandStack->push(com);
 }
@@ -1501,6 +1527,9 @@ void MainWindow::changeSealedVolume(double val)
 
 void MainWindow::onPortedVolumeDoubleSpinChanged(double val)
 {
+    if (currentPortedBox.getBoxVolume() == val)
+        return;
+
     PortedVolumeCommand* com = new PortedVolumeCommand (currentPortedBox.getBoxVolume(), val, this);
     this->commandStack->push(com);
 }
@@ -1520,12 +1549,18 @@ void MainWindow::changePortedVolume(double val)
 
 void MainWindow::onPortedResonanceDoubleSpinChanged(double val)
 {
+    if (currentPortedBox.getResFreq() == val)
+        return;
+
     PortedResFreqCommand* com = new PortedResFreqCommand (currentPortedBox.getResFreq(), val, this);
     this->commandStack->push(com);
 }
 
 void MainWindow::onPortedQualityLossFactorSpinBoxChanged(int val)
 {
+    if (currentPortedBox.getLossQualityFactor() == val)
+        return;
+
     PortedQualityCommand* com = new PortedQualityCommand (currentPortedBox.getLossQualityFactor(), val, this);
     this->commandStack->push(com);
 }
@@ -1556,6 +1591,9 @@ void MainWindow::changePortedQualityLossFactor(double val)
 
 void MainWindow::onPortedPortsNumberSpinChanged(int val)
 {
+    if (currentPortedBox.getPortNum() == val)
+        return;
+
     PortedPortNumberCommand* com = new PortedPortNumberCommand (currentPortedBox.getPortNum(), val, this);
     this->commandStack->push(com);
 }
@@ -1575,6 +1613,9 @@ void MainWindow::changePortedPortNumber(unsigned int val)
 
 void MainWindow::onPortedPortDiameterDoubleSpinChanged(double val)
 {
+    if (currentPortedBox.getPortDiam() == val)
+        return;
+
     /* allow manual decrease/increase of port diameter */
     PortedPortDiamCommand* com = new PortedPortDiamCommand (currentPortedBox.getPortDiam(), val, this);
     this->commandStack->push(com);
@@ -1596,6 +1637,9 @@ void MainWindow::changePortedPortDiam(double val)
 
 void MainWindow::onPortedSlotPortActivated(bool checked)
 {
+    if (currentPortedBox.getSlotPortActivated() == checked)
+        return;
+
     PortedSlotPortCommand* com = new PortedSlotPortCommand (this->currentPortedBox.getSlotPortActivated(), checked, this);
     this->commandStack->push(com);
 }
@@ -1617,6 +1661,9 @@ void MainWindow::changePortedSlotPortActivation(bool checked)
 
 void MainWindow::onPortedSlotWidthDoubleSpinChanged(double val)
 {
+    if (currentPortedBox.getSlotWidth() == val)
+        return;
+
     PortedSlotWidthCommand* com = new PortedSlotWidthCommand (currentPortedBox.getSlotWidth(), val, this);
     this->commandStack->push(com);
 }
@@ -1635,6 +1682,9 @@ void MainWindow::changePortedSlotWidth(double val)
 
 void MainWindow::onBandPassSealedVolumeDoubleSpinChanged(double val)
 {
+    if (currentBandPassBox.getSealedBoxVolume() == val)
+        return;
+
     BPSealedVolumeCommand* com = new BPSealedVolumeCommand (currentBandPassBox.getSealedBoxVolume(), val, this);
     this->commandStack->push(com);
 }
@@ -1653,6 +1703,9 @@ void MainWindow::changeBPSealedVolume(double val)
 
 void MainWindow::onBandPassPortedVolumeDoubleSpinChanged(double val)
 {
+    if (currentBandPassBox.getPortedBoxVolume() == val)
+        return;
+
     BPPortedVolumeCommand* com = new BPPortedVolumeCommand (currentBandPassBox.getPortedBoxVolume(), val, this);
     this->commandStack->push(com);
 }
@@ -1670,12 +1723,18 @@ void MainWindow::changeBPPortedVolume(double val)
 
 void MainWindow::onBandPassPortedResonanceDoubleSpinChanged(double val)
 {
+    if(currentBandPassBox.getPortedBoxResFreq() == val)
+        return;
+
     BPPortedResFreqCommand* com = new BPPortedResFreqCommand (currentBandPassBox.getPortedBoxResFreq(), val, this);
     this->commandStack->push(com);
 }
 
 void MainWindow::onBandPassQualityLossFactorSpinBoxChanged(int val)
 {
+    if (currentBandPassBox.getLossQualityFactor() == val)
+        return;
+
     BPQualityCommand *com = new BPQualityCommand(currentBandPassBox.getLossQualityFactor(), val, this);
     this->commandStack->push(com);
 }
@@ -1707,6 +1766,9 @@ void MainWindow::changeBPQualityLossFactor(double val)
 
 void MainWindow::onBandPassPortNumSpinChanged(int val)
 {
+    if (currentBandPassBox.getPortedBoxPortNum() == val)
+        return;
+
     BPPortedPortNumberCommand* com = new BPPortedPortNumberCommand (currentBandPassBox.getPortedBoxPortNum(), val, this);
     this->commandStack->push(com);
 }
@@ -1726,6 +1788,9 @@ void MainWindow::changeBPPortedPortNumber(double val)
 
 void MainWindow::onBandPassPortDiameterDoubleSpinChanged(double val)
 {
+    if (currentBandPassBox.getPortedBoxPortDiam() == val)
+        return;
+
     /* allow manual decrease/increase of port diameter */
     BPPortedPortDiamCommand* com = new BPPortedPortDiamCommand (currentBandPassBox.getPortedBoxPortDiam(), val, this);
     this->commandStack->push(com);
@@ -1746,6 +1811,9 @@ void MainWindow::changeBPPortedPortDiam(double val)
 
 void MainWindow::onBandPassSlotPortActivated(bool checked)
 {
+    if (currentBandPassBox.getPortedBoxSlotPortActivated() == checked)
+        return;
+
     BPPortedSlotPortCommand* com = new BPPortedSlotPortCommand (this->currentBandPassBox.getPortedBoxSlotPortActivated(), checked, this);
     this->commandStack->push(com);
 }
@@ -1778,6 +1846,9 @@ void MainWindow::changeBPPortedSlotWidth(double val)
 
 void MainWindow::onBandPassSlotWidthDoubleSpinChanged(double val)
 {
+    if (currentBandPassBox.getPortedBoxSlotWidth() == val)
+        return;
+
     BPPortedSlotWidthCommand* com = new BPPortedSlotWidthCommand (currentBandPassBox.getPortedBoxSlotWidth(), val, this);
     this->commandStack->push(com);
 }
