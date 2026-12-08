@@ -363,9 +363,6 @@ void MainWindow::setRecentFile(const QString& fileName, bool ok)
 
 bool MainWindow::loadFile(const QString& fileName)
 {
-    /* clear undo history */
-    this->commandStack->clear();
-
     QFile file(fileName);
     if (!ImportExport::importProject(projectProperties, currentSpeaker, currentSealedBox, currentPortedBox, currentBandPassBox, &currentSpeakerNumber, &currentTabIndex, file)) {
         setRecentFile(fileName, false);
@@ -400,6 +397,9 @@ bool MainWindow::loadFile(const QString& fileName)
     if (notInDbSpeaker)
         onSpeakerModify();
     */
+
+    /* clear undo history */
+    this->commandStack->clear();
 
     projectSaved = true;
     return true;
@@ -1490,7 +1490,7 @@ void MainWindow::onSealedVolumeDoubleSpinChanged(double val)
 
 void MainWindow::changeSealedVolume(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1507,7 +1507,7 @@ void MainWindow::onPortedVolumeDoubleSpinChanged(double val)
 
 void MainWindow::changePortedVolume(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1532,7 +1532,7 @@ void MainWindow::onPortedQualityLossFactorSpinBoxChanged(int val)
 
 void MainWindow::changePortedResFreq(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1545,7 +1545,7 @@ void MainWindow::changePortedResFreq(double val)
 
 void MainWindow::changePortedQualityLossFactor(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1562,7 +1562,7 @@ void MainWindow::onPortedPortsNumberSpinChanged(int val)
 
 void MainWindow::changePortedPortNumber(unsigned int val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1582,7 +1582,7 @@ void MainWindow::onPortedPortDiameterDoubleSpinChanged(double val)
 
 void MainWindow::changePortedPortDiam(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1602,7 +1602,7 @@ void MainWindow::onPortedSlotPortActivated(bool checked)
 
 void MainWindow::changePortedSlotPortActivation(bool checked)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << checked;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1623,7 +1623,7 @@ void MainWindow::onPortedSlotWidthDoubleSpinChanged(double val)
 
 void MainWindow::changePortedSlotWidth(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1641,7 +1641,7 @@ void MainWindow::onBandPassSealedVolumeDoubleSpinChanged(double val)
 
 void MainWindow::changeBPSealedVolume(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1682,7 +1682,7 @@ void MainWindow::onBandPassQualityLossFactorSpinBoxChanged(int val)
 
 void MainWindow::changeBPPortedResFreq(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1695,7 +1695,7 @@ void MainWindow::changeBPPortedResFreq(double val)
 
 void MainWindow::changeBPQualityLossFactor(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1713,7 +1713,7 @@ void MainWindow::onBandPassPortNumSpinChanged(int val)
 
 void MainWindow::changeBPPortedPortNumber(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1733,7 +1733,7 @@ void MainWindow::onBandPassPortDiameterDoubleSpinChanged(double val)
 
 void MainWindow::changeBPPortedPortDiam(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1752,7 +1752,7 @@ void MainWindow::onBandPassSlotPortActivated(bool checked)
 
 void MainWindow::changeBPPortedSlotPortActivation(bool checked)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << checked;
 
     if (plotTimer.isActive())
         plotTimer.stop();
@@ -1766,7 +1766,7 @@ void MainWindow::changeBPPortedSlotPortActivation(bool checked)
 
 void MainWindow::changeBPPortedSlotWidth(double val)
 {
-    qDebug() << __func__;
+    qDebug() << __func__ << val;
 
     if (plotTimer.isActive())
         plotTimer.stop();
