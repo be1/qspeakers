@@ -1589,7 +1589,7 @@ void MainWindow::changePortedQualityLossFactor(double val)
     plotTimer.start();
 }
 
-void MainWindow::onPortedPortsNumberSpinChanged(int val)
+void MainWindow::onPortedPortsNumberSpinChanged(unsigned int val)
 {
     if (currentPortedBox.getPortNum() == val)
         return;
@@ -1764,7 +1764,7 @@ void MainWindow::changeBPQualityLossFactor(double val)
     plotTimer.start();
 }
 
-void MainWindow::onBandPassPortNumSpinChanged(int val)
+void MainWindow::onBandPassPortNumSpinChanged(unsigned int val)
 {
     if (currentBandPassBox.getPortedBoxPortNum() == val)
         return;

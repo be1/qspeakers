@@ -99,7 +99,7 @@ public slots:
     void onPortedVolumeDoubleSpinChanged(double val);
     void onPortedResonanceDoubleSpinChanged(double val);
     void onPortedQualityLossFactorSpinBoxChanged(int val);
-    void onPortedPortsNumberSpinChanged(int val);
+    void onPortedPortsNumberSpinChanged(unsigned int val);
     void onPortedPortDiameterDoubleSpinChanged(double val);
     void onPortedSlotWidthDoubleSpinChanged(double val);
     void onPortedSlotPortActivated(bool checked);
@@ -108,7 +108,7 @@ public slots:
     void onBandPassPortedVolumeDoubleSpinChanged(double val);
     void onBandPassPortedResonanceDoubleSpinChanged(double val);
     void onBandPassQualityLossFactorSpinBoxChanged(int val);
-    void onBandPassPortNumSpinChanged(int val);
+    void onBandPassPortNumSpinChanged(unsigned int val);
     void onBandPassPortDiameterDoubleSpinChanged(double val);
     void onBandPassSlotWidthDoubleSpinChanged(double val);
     void onBandPassSlotPortActivated(bool checked);
