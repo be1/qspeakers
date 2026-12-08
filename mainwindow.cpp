@@ -213,10 +213,11 @@ QString MainWindow::dirPath(const QString &path)
     return dirpath;
 }
 
-QString MainWindow::suggestProjectBasename() {
+QString MainWindow::suggestProjectBasename(bool with_spaces) {
     QString box = ui->tabWidget->currentWidget()->objectName().replace("Tab", "Box");
     QString title = QString("QSpeakers %1 %2 %3").arg(currentSpeaker.getVendor(), currentSpeaker.getModel(), box);
-    title.replace(' ', '_');
+    if (!with_spaces)
+        title.replace(' ', '_');
     return title;
 }
 
@@ -766,9 +767,6 @@ void MainWindow::on2DScadExport()
 void MainWindow::exportPlot(const QString& outfileName, int tabindex)
 {
     QFile file(outfileName);
-    QString f("# QSpeakers plot: ");
-    f += currentSpeaker.getVendor() + " " + currentSpeaker.getModel() + "\n";
-    f += "# freq., dB.\n";
 
     QLineSeries* series;
     switch (tabindex) {
@@ -784,6 +782,9 @@ void MainWindow::exportPlot(const QString& outfileName, int tabindex)
     default:
         return;
     }
+
+    QString f("# %1\n# freq., dB.\n");
+    f = f.arg(suggestProjectBasename(true));
 
     QList<QPointF> points = series->points();
     int len = points.length();

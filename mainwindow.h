@@ -150,7 +150,7 @@ protected:
     void setCurrentSpeaker(const Speaker& spk);
     void saveSize();
     void restoreSize();
-    QString suggestProjectBasename();
+    QString suggestProjectBasename(bool with_spaces = false);
     QString generateProjectPath();
     QString dirPath(const QString& path);
     QString workDir();
