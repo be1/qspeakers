@@ -28,8 +28,8 @@ if [ "$YES" = "y" ]
 then
 	echo git add $PROJECT.pro
 	git add $PROJECT.pro *.$PROJECT.metainfo.xml
-	echo git commit -m "'Increment version number to $1'"
-	git commit -m "'Increment version number to $1'"
+	echo git commit -m "Increment version number to $1"
+	git commit -m "Increment version number to $1"
 else
 	exit 0
 fi
