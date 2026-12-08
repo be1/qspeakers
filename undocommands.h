@@ -7,10 +7,11 @@
 class GenericCommand: public QUndoCommand
 {
 public:
-    GenericCommand(QObject *parent)
+    GenericCommand(QObject *parent = nullptr)
         : mainwindow(static_cast<MainWindow*>(parent)) {}
 
     void redo() override {
+        qDebug() << "set projectSaved to false";
         this->mainwindow->projectSaved = false;
     }
 
@@ -18,413 +19,376 @@ protected:
     MainWindow* mainwindow;
 };
 
-class NumberCommand: public GenericCommand
+template <typename T>
+
+class TypedCommand: public GenericCommand
+{
+public:
+    TypedCommand(T older, T newer, QObject* parent)
+        : GenericCommand(parent) {
+        this->older = older;
+        this->newer = newer;
+    }
+
+    void undo() override {
+        qDebug() << "undo to" << older;
+        GenericCommand::undo();
+    }
+
+    void redo() override {
+        qDebug() << "redo to" << newer;
+        GenericCommand::redo();
+    }
+
+protected:
+    T older;
+    T newer;
+};
+
+class NumberCommand: public TypedCommand<int>
 {
 public:
     NumberCommand(int older, int newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<int>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changeSpeakerNumber(older);
-        GenericCommand::undo();
+        TypedCommand<int>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeSpeakerNumber(newer);
-        GenericCommand::redo();
+        TypedCommand<int>::redo();
     }
-
-private:
-    int older;
-    int newer;
 };
 
-class VendorCommand: public GenericCommand
+class VendorCommand: public TypedCommand<QString>
 {
 public:
     VendorCommand(const QString& older, const QString& newer, const Speaker& oldspeaker, QObject *parent)
-        : GenericCommand(parent) {
+        : TypedCommand<QString>(older, newer, parent) {
       this->oldspeaker = oldspeaker;
-      this->older = older;
-      this->newer = newer;
     }
 
     void undo() override {
         this->mainwindow->changeVendor(older, oldspeaker);
-        GenericCommand::undo();
+        TypedCommand<QString>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeVendor(newer, Speaker());
-        GenericCommand::redo();
+        TypedCommand<QString>::redo();
     }
 
 private:
     Speaker oldspeaker;
-    QString older;
-    QString newer;
 };
 
-class ModelCommand: public GenericCommand
+class ModelCommand: public TypedCommand<QString>
 {
 public:
     ModelCommand(const QString& older, const QString& newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<QString>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changeModel(older);
-        GenericCommand::undo();
+        TypedCommand<QString>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeModel(newer);
-        GenericCommand::redo();
+        TypedCommand<QString>::redo();
     }
-
-private:
-    QString older;
-    QString newer;
 };
 
-class SealedVolumeCommand: public GenericCommand
+class SealedVolumeCommand: public TypedCommand<double>
 {
 public:
     SealedVolumeCommand(double older, double newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<double>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changeSealedVolume(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeSealedVolume(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
-
-protected:
-    double older;
-    double newer;
 };
 
-class PortedVolumeCommand: public GenericCommand
+class PortedVolumeCommand: public TypedCommand<double>
 {
 public:
     PortedVolumeCommand(double older, double newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<double>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedVolume(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedVolume(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
-
-protected:
-    double older;
-    double newer;
 };
 
-class PortedResFreqCommand: public GenericCommand
+class PortedResFreqCommand: public TypedCommand<double>
 {
 public:
     PortedResFreqCommand(double older, double newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<double>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedResFreq(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedResFreq(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
-
-protected:
-    double older;
-    double newer;
 };
 
-class PortedPortNumberCommand: public GenericCommand
+class PortedPortNumberCommand: public TypedCommand<unsigned int>
 {
 public:
     PortedPortNumberCommand(unsigned int older, unsigned int newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<unsigned int>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedPortNumber(older);
-        GenericCommand::undo();
+        TypedCommand<unsigned int>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedPortNumber(newer);
-        GenericCommand::redo();
+        TypedCommand<unsigned int>::redo();
     }
-
-protected:
-    unsigned int older;
-    unsigned int newer;
 };
 
-class PortedPortDiamCommand: public GenericCommand
+class PortedPortDiamCommand: public TypedCommand<double>
 {
 public:
     PortedPortDiamCommand(double older, double newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<double>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedPortDiam(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedPortDiam(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
-
-protected:
-    double older;
-    double newer;
 };
 
-class PortedSlotPortCommand: public GenericCommand
+class PortedSlotPortCommand: public TypedCommand<bool>
 {
 public:
     PortedSlotPortCommand(bool older, bool newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<bool>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedSlotPortActivation(older);
-        GenericCommand::undo();
+        TypedCommand<bool>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedSlotPortActivation(newer);
-        GenericCommand::redo();
+        TypedCommand<bool>::redo();
     }
-
-protected:
-    bool older;
-    bool newer;
 };
 
-class PortedSlotWidthCommand: public GenericCommand
+class PortedSlotWidthCommand: public TypedCommand<double>
 {
 public:
     PortedSlotWidthCommand(double older, double newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<double>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedSlotWidth(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedSlotWidth(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
-
-protected:
-    double older;
-    double newer;
 };
 
-class BPSealedVolumeCommand: public SealedVolumeCommand
+class BPSealedVolumeCommand: public TypedCommand<double>
 {
 public:
     BPSealedVolumeCommand(double older, double newer, QObject *parent)
-        : SealedVolumeCommand(older, newer, parent) {}
+        : TypedCommand<double>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPSealedVolume(this->older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPSealedVolume(this->newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
 };
 
-class BPPortedVolumeCommand: public PortedVolumeCommand
+class BPPortedVolumeCommand: public TypedCommand<double>
 {
 public:
     BPPortedVolumeCommand(double older, double newer, QObject *parent)
-        :PortedVolumeCommand(older, newer, parent) {}
+        : TypedCommand<double>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPPortedVolume(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPPortedVolume(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
 };
 
-class BPPortedResFreqCommand: public PortedResFreqCommand
+class BPPortedResFreqCommand: public TypedCommand<double>
 {
 public:
     BPPortedResFreqCommand(double older, double newer, QObject *parent)
-        : PortedResFreqCommand(older, newer, parent) {}
+        : TypedCommand<double>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPPortedResFreq(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPPortedResFreq(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
 };
 
-class BPPortedPortNumberCommand: public PortedPortNumberCommand
+class BPPortedPortNumberCommand: public TypedCommand<unsigned int>
 {
 public:
     BPPortedPortNumberCommand(unsigned int older, unsigned int newer, QObject *parent)
-        : PortedPortNumberCommand(older, newer, parent) {}
+        : TypedCommand<unsigned int>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPPortedPortNumber(older);
-        GenericCommand::undo();
+        TypedCommand<unsigned int>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPPortedPortNumber(newer);
-        GenericCommand::redo();
+        TypedCommand<unsigned int>::redo();
     }
 };
 
-class BPPortedPortDiamCommand: public PortedPortDiamCommand
+class BPPortedPortDiamCommand: public TypedCommand<double>
 {
 public:
     BPPortedPortDiamCommand(double older, double newer, QObject *parent)
-        : PortedPortDiamCommand(older, newer, parent) {}
+        : TypedCommand<double>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPPortedPortDiam(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPPortedPortDiam(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
 };
 
-class BPPortedSlotPortCommand: public PortedSlotPortCommand
+class BPPortedSlotPortCommand: public TypedCommand<bool>
 {
 public:
     BPPortedSlotPortCommand(bool older, bool newer, QObject* parent)
-        : PortedSlotPortCommand(older, newer, parent) {}
+        : TypedCommand<bool>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPPortedSlotPortActivation(older);
-        GenericCommand::undo();
+        TypedCommand<bool>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPPortedSlotPortActivation(newer);
-        GenericCommand::redo();
+        TypedCommand<bool>::redo();
     }
 };
 
-class BPPortedSlotWidthCommand: public PortedSlotWidthCommand
+class BPPortedSlotWidthCommand: public TypedCommand<double>
 {
 public:
     BPPortedSlotWidthCommand(double older, double newer, QObject* parent)
-        : PortedSlotWidthCommand(older, newer, parent) {}
+        : TypedCommand<double>(older, newer, parent) {
+    }
 
     void undo() override {
         this->mainwindow->changeBPPortedSlotWidth(older);
-        GenericCommand::undo();
+        TypedCommand<double>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPPortedSlotWidth(newer);
-        GenericCommand::redo();
+        TypedCommand<double>::redo();
     }
 };
 
-class PortedQualityCommand: public GenericCommand
+class PortedQualityCommand: public TypedCommand<int>
 {
 public:
     PortedQualityCommand(int older, int newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<int>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changePortedQualityLossFactor(older);
-        GenericCommand::undo();
+        TypedCommand<int>::undo();
     }
 
     void redo() override {
         this->mainwindow->changePortedQualityLossFactor(newer);
-        GenericCommand::redo();
+        TypedCommand<int>::redo();
     }
-
-private:
-    int older;
-    int newer;
 };
 
-class BPQualityCommand: public GenericCommand
+class BPQualityCommand: public TypedCommand<int>
 {
 public:
     BPQualityCommand(int older, int newer, QObject *parent)
-        : GenericCommand(parent) {
-      this->older = older;
-      this->newer = newer;
+        : TypedCommand<int>(older, newer, parent) {
     }
 
     void undo() override {
         this->mainwindow->changeBPQualityLossFactor(older);
-        GenericCommand::undo();
+        TypedCommand<int>::undo();
     }
 
     void redo() override {
         this->mainwindow->changeBPQualityLossFactor(newer);
-        GenericCommand::redo();
+        TypedCommand<int>::redo();
     }
-
-private:
-    int older;
-    int newer;
 };
 
 #endif // UNDOCOMMANDS_H
