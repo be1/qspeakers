@@ -10,10 +10,10 @@ SealedBox::SealedBox(double vol)
 
 void SealedBox::setVolume(double vol)
 {
-    if (volume == double ((int)(vol * 100) / 100.))
+    if (volume == vol)
         return;
 
-    volume = double ((int)(vol * 100) / 100.0);
+    volume = vol;
     emit changed();
 }
 
